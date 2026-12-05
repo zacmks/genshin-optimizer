@@ -3,6 +3,7 @@ import type {
   ArchiveCharacterOption,
   ArchiveWeaponOption,
 } from './DisplayArchiveEntry'
+import { type EffWeightStep, effWeightSteps } from './DisplayArtifactEntry'
 import {
   type CharacterSortKey,
   characterSortKeys,
@@ -17,8 +18,9 @@ export type {
   ArchiveCharacterOption,
   ArchiveWeaponOption,
   CharacterSortKey,
+  EffWeightStep,
   TeamSortKey,
   TimeZoneKey,
   WeaponSortKey,
 }
-export { characterSortKeys, RESIN_MAX, teamSortKeys, timeZones }
+export { characterSortKeys, effWeightSteps, RESIN_MAX, teamSortKeys, timeZones }

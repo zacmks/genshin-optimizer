@@ -183,26 +183,55 @@ const maxSubstatRollEfficiency = objKeyMap(allArtifactRarityKeys, (rarity) =>
   )
 )
 
+export type SubstatEffFilter =
+  | Set<SubstatKey>
+  | Partial<Record<SubstatKey, number>>
+
+export function getEffWeight(
+  filter: SubstatEffFilter,
+  key: SubstatKey
+): number {
+  if (filter instanceof Set) return filter.has(key) ? 1 : 0
+  const w = filter[key] ?? 0
+  return Number.isFinite(w) ? Math.max(0, Math.min(1, w)) : 0
+}
+
+export function buildEffWeights(
+  effFilter: Iterable<SubstatKey>,
+  effWeights?: Partial<Record<SubstatKey, number>>
+): Record<SubstatKey, number> {
+  const filterSet = effFilter instanceof Set ? effFilter : new Set(effFilter)
+  return objKeyMap(allSubstatKeys, (k) => {
+    if (!filterSet.has(k)) return 0
+    const w = effWeights?.[k]
+    if (typeof w !== 'number' || !Number.isFinite(w)) return 1
+    return Math.max(0, Math.min(1, w))
+  })
+}
+
 /**
  * Computes the current and maximum possible substat efficiency ("Roll Value")
- * of an artifact, relative to the given `filter` of useful substat keys.
+ * of an artifact, relative to the given `filter` of useful substat keys or
+ * per-substat multiplier weights in `[0, 1]`.
  *
- * `currentEfficiency` sums the efficiency of the substats that already match
- * the filter. `maxEfficiency` additionally counts the remaining upgrades as
- * if they all roll into matched (or unlockable, filter-matched) slots. An
- * unactivated substat is only counted when its key is selected by the filter.
+ * `currentEfficiency` sums the weighted efficiency of the active substats.
+ * `maxEfficiency` additionally counts the remaining upgrades assuming best-case
+ * rolls into the highest-weight matched (or unlockable) substat slots. An
+ * unactivated substat is weighted by its key's multiplier.
  */
 export function getArtifactEfficiency(
   artifact: IArtifact,
-  filter: Set<SubstatKey> = new Set(allSubstatKeys)
+  filter: SubstatEffFilter = new Set(allSubstatKeys)
 ): { currentEfficiency: number; maxEfficiency: number } {
   const { substats, rarity, level, unactivatedSubstats } = artifact
   const { artifactMeta } = getArtifactMeta(artifact)
   // Relative to max star, so comparison between different * makes sense.
   const currentEfficiency = artifact.substats.reduce(
     (sum, { key }, i) =>
-      key && filter.has(key)
-        ? sum + (artifactMeta.substats[i]?.efficiency ?? 0)
+      key
+        ? sum +
+          getEffWeight(filter, key) *
+            (artifactMeta.substats[i]?.efficiency ?? 0)
         : sum,
     0
   )
@@ -212,40 +241,57 @@ export function getArtifactEfficiency(
   // stored outside of `substats`, but it still occupies the fourth substat
   // slot: the slot is not empty, since the line already has a known key and
   // can never be unlocked into a different stat.
-  const hasUnactivatedSubstat = !!unactivatedSubstats?.some(({ key }) => key)
+  const unactivatedSubstatKey = unactivatedSubstats?.find(({ key }) => key)?.key
+  const hasUnactivatedSubstat = Boolean(unactivatedSubstatKey)
   const emptySlotCount = Math.max(
     0,
     substats.filter((s) => !s.key).length - (hasUnactivatedSubstat ? 1 : 0)
   )
-
-  const matchedUnactivatedSubstat =
-    hasUnactivatedSubstat &&
-    unactivatedSubstats!.some(({ key }) => key && filter.has(key))
-      ? 1
-      : 0
-  const matchedSlotCount =
-    substats.filter((s) => s.key && filter.has(s.key)).length +
-    matchedUnactivatedSubstat
-  const unusedFilterCount =
-    filter.size -
-    matchedSlotCount -
-    (filter.has(artifact.mainStatKey as any) ? 1 : 0)
   const unactivatedSubstatRoll =
     unactivatedSubstats?.filter((s) => s.key).length ?? 0
 
+  const unactivatedWeight = unactivatedSubstatKey
+    ? getEffWeight(filter, unactivatedSubstatKey)
+    : 0
+
+  const presentKeys = new Set<string>()
+  for (const s of substats) if (s.key) presentKeys.add(s.key)
+  if (unactivatedSubstatKey) presentKeys.add(unactivatedSubstatKey)
+  if (artifact.mainStatKey) presentKeys.add(artifact.mainStatKey)
+
+  const availableUnlockWeights = allSubstatKeys
+    .filter((k) => !presentKeys.has(k))
+    .map((k) => getEffWeight(filter, k))
+    .filter((w) => w > 0)
+    .sort((a, b) => b - a)
+
   let maxEfficiency = currentEfficiency
-  // The value of the unactivated substat only counts towards max efficiency
-  // when its stat is selected by the filter.
-  const unactivatedSubstatKey = unactivatedSubstats?.find(({ key }) => key)?.key
-  if (unactivatedSubstatKey && filter.has(unactivatedSubstatKey))
-    maxEfficiency += artifactMeta.unactivatedSubstats[0]?.efficiency ?? 0
-  const maxRollEff = maxSubstatRollEfficiency[rarity]
-  // Rolls into good empty slots, assuming max-level artifacts have no empty slots
-  maxEfficiency += maxRollEff * Math.min(emptySlotCount, unusedFilterCount)
-  // Rolls into an existing good slot
-  if (matchedSlotCount || (emptySlotCount && unusedFilterCount))
+  // The value of the unactivated substat counts towards max efficiency
+  // scaled by its stat's weight.
+  if (unactivatedSubstatKey && unactivatedWeight > 0)
     maxEfficiency +=
-      maxRollEff * (rollsRemaining - emptySlotCount - unactivatedSubstatRoll)
+      unactivatedWeight * (artifactMeta.unactivatedSubstats[0]?.efficiency ?? 0)
+
+  const maxRollEff = maxSubstatRollEfficiency[rarity]
+  // Rolls into highest-weight available empty slots, assuming max-level artifacts have no empty slots
+  const unlockedWeights = availableUnlockWeights.slice(0, emptySlotCount)
+  for (const w of unlockedWeights) maxEfficiency += maxRollEff * w
+
+  // Remaining upgrade rolls go into the highest-weight slot present or unlockable
+  const bestUpgradeWeight = Math.max(
+    0,
+    ...substats
+      .filter((s): s is typeof s & { key: SubstatKey } => Boolean(s.key))
+      .map((s) => getEffWeight(filter, s.key)),
+    unactivatedWeight,
+    ...unlockedWeights
+  )
+  const upgradeRolls = Math.max(
+    0,
+    rollsRemaining - emptySlotCount - unactivatedSubstatRoll
+  )
+  if (bestUpgradeWeight > 0 && upgradeRolls > 0)
+    maxEfficiency += maxRollEff * bestUpgradeWeight * upgradeRolls
 
   return { currentEfficiency, maxEfficiency }
 }
