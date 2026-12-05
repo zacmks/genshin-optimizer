@@ -9,7 +9,6 @@ import {
   useInfScroll,
 } from '@genshin-optimizer/common/ui'
 import { filterFunction, sortFunction } from '@genshin-optimizer/common/util'
-import type { SubstatKey } from '@genshin-optimizer/gi/consts'
 import { useDatabase, useDisplayArtifact } from '@genshin-optimizer/gi/db-ui'
 import {
   type ArtifactSortKey,
@@ -25,6 +24,7 @@ import {
   artifactFilterConfigs,
   artifactSortConfigs,
   artifactSortMap,
+  buildEffWeights,
 } from '@genshin-optimizer/gi/util'
 import AddIcon from '@mui/icons-material/Add'
 import DifferenceIcon from '@mui/icons-material/Difference'
@@ -50,12 +50,12 @@ export default function PageArtifact() {
 
   const brPt = useMediaQueryUp()
 
-  const { sortType, effFilter, ascending } = artifactDisplayState
+  const { sortType, effFilter, effWeights, ascending } = artifactDisplayState
 
-  const effFilterSet = useMemo(
-    () => new Set(effFilter),
-    [effFilter]
-  ) as Set<SubstatKey>
+  const effFilterWeights = useMemo(
+    () => buildEffWeights(effFilter, effWeights),
+    [effFilter, effWeights]
+  )
 
   useEffect(() => {
     ReactGA.send({ hitType: 'pageview', page: '/artifact' })
@@ -63,12 +63,12 @@ export default function PageArtifact() {
 
   const noArtifact = !database.arts.values.length
   const sortConfigs = useMemo(
-    () => artifactSortConfigs(effFilterSet),
-    [effFilterSet]
+    () => artifactSortConfigs(effFilterWeights),
+    [effFilterWeights]
   )
   const filterConfigs = useMemo(
-    () => artifactFilterConfigs({ effFilterSet: effFilterSet }),
-    [effFilterSet]
+    () => artifactFilterConfigs({ effFilterSet: effFilterWeights }),
+    [effFilterWeights]
   )
   const deferredArtifactDisplayState = useDeferredValue(artifactDisplayState)
   const allArts = useDataManagerValues(database.arts)
@@ -208,7 +208,7 @@ export default function PageArtifact() {
             <Grid key={artId} size={1}>
               <ArtifactCard
                 artifactId={artId}
-                effFilter={effFilterSet}
+                effFilter={effFilterWeights}
                 onDelete={() => database.arts.remove(artId)}
                 onEdit={() => setArtifactIdToEdit(artId)}
                 setLocation={(location) =>

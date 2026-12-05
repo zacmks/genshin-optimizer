@@ -1,15 +1,15 @@
 import type { FilterConfigs, SortConfigs } from '@genshin-optimizer/common/util'
-import type { SubstatKey } from '@genshin-optimizer/gi/consts'
 import { allSubstatKeys } from '@genshin-optimizer/gi/consts'
 import type {
   ArtifactSortKey,
   FilterOption,
   IArtifact,
 } from '@genshin-optimizer/gi/schema'
+import type { SubstatEffFilter } from './artifact'
 import { getArtifactEfficiency } from './artifact'
 
 export function artifactSortConfigs(
-  effFilterSet: Set<SubstatKey>
+  effFilterSet: SubstatEffFilter
 ): SortConfigs<ArtifactSortKey, IArtifact> {
   return {
     rarity: (art) => art.rarity ?? 0,
@@ -25,7 +25,7 @@ export function artifactFilterConfigs({
   effFilterSet = new Set(allSubstatKeys),
   excludedIds = [],
 }: {
-  effFilterSet?: Set<SubstatKey>
+  effFilterSet?: SubstatEffFilter
   excludedIds?: string[]
 } = {}): FilterConfigs<keyof FilterOption, IArtifact & { id: string }> {
   return {
