@@ -172,8 +172,8 @@ function SubstatWeightSegment({
           minWidth: 0,
           bgcolor: palette.main,
           color: palette.contrastText,
-          borderLeft: isFirst ? 'none' : '1px solid rgba(255,255,255,0.14)',
-          transition: 'background-color 0.2s ease',
+          borderLeft: isFirst ? 'none' : `1px solid ${theme.palette.divider}`,
+          transition: 'background-color 0.25s ease',
         }
       }}
     >
@@ -181,22 +181,28 @@ function SubstatWeightSegment({
         onClick={onToggle}
         aria-pressed={!isOff}
         title="Click to toggle stat on/off"
-        sx={{
-          flexGrow: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 0.5,
-          px: 0.65,
-          py: 0.75,
-          minWidth: 0,
-          fontSize: '0.8125rem',
-          fontWeight: 500,
-          lineHeight: 1.25,
-          textTransform: 'uppercase',
-          '&:hover': {
-            bgcolor: 'rgba(0,0,0,0.15)',
-          },
+        sx={(theme) => {
+          const palette = isOff
+            ? theme.palette.secondary
+            : isPartial
+              ? theme.palette.info
+              : theme.palette.success
+          return {
+            ...theme.typography.button,
+            fontSize: theme.typography.pxToRem(13),
+            flexGrow: 1,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 0.75,
+            px: '7px',
+            py: '7px',
+            minWidth: 0,
+            transition: 'background-color 0.25s ease',
+            '&:hover': {
+              bgcolor: palette.dark,
+            },
+          }
         }}
       >
         <StatIcon statKey={statKey} iconProps={iconInlineProps} />
@@ -216,13 +222,13 @@ function SubstatWeightSegment({
         </Box>
       </ButtonBase>
       <Box
-        sx={{
+        sx={(theme) => ({
           display: 'flex',
           alignItems: 'stretch',
-          bgcolor: 'rgba(0,0,0,0.2)',
-          borderLeft: '1px solid rgba(255,255,255,0.14)',
+          bgcolor: 'rgba(0,0,0,0.18)',
+          borderLeft: `1px solid ${theme.palette.divider}`,
           flexShrink: 0,
-        }}
+        })}
       >
         <Box
           component="input"
@@ -390,13 +396,13 @@ export function SubstatWeightToggle({
     }
   }
 
-  const rowSx = {
+  const rowSx = (theme: { palette: { divider: string } }) => ({
     display: 'flex',
-    flexWrap: 'wrap',
+    flexWrap: 'wrap' as const,
     borderRadius: 1,
     overflow: 'hidden',
-    border: '1px solid rgba(255,255,255,0.12)',
-  } as const
+    border: `1px solid ${theme.palette.divider}`,
+  })
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
