@@ -17,7 +17,7 @@ import {
   allMainStatKeys,
   allSubstatKeys,
 } from '@genshin-optimizer/gi/consts'
-import { useDatabase, useDisplayArtifact } from '@genshin-optimizer/gi/db-ui'
+import { useDatabase } from '@genshin-optimizer/gi/db-ui'
 import type { FilterOption } from '@genshin-optimizer/gi/schema'
 import BusinessCenterIcon from '@mui/icons-material/BusinessCenter'
 import LockIcon from '@mui/icons-material/Lock'
@@ -43,7 +43,7 @@ import { ArtifactLevelSlider } from './ArtifactLevelSlider'
 import { ArtifactMainStatMultiAutocomplete } from './ArtifactMainStatMultiAutocomplete'
 import { ArtifactSetMultiAutocomplete } from './ArtifactSetMultiAutocomplete'
 import { RVSlide } from './RVSlide'
-import { SubstatToggle } from './SubstatToggle'
+import { RollValueHeader, SubstatWeightToggle } from './SubstatWeightControls'
 
 const lockedValues = ['locked', 'unlocked'] as const
 const excludedValues = ['excluded', 'included'] as const
@@ -164,8 +164,6 @@ export function ArtifactFilterDisplay({
       })
     )
   }, [database, disableSlotFilter, excludedIds, filteredIdMap, filterOption])
-
-  const { effFilter } = useDisplayArtifact()
 
   return (
     <Box>
@@ -364,7 +362,7 @@ export function ArtifactFilterDisplay({
           </Box>
           {/* Role Value */}
           <Box>
-            <Trans t={t} i18nKey="subheadings.rollvalue" />
+            <RollValueHeader />
             <Stack spacing={1}>
               <Divider sx={{ bgcolor: theme.palette.contentNormal.light }} />
               {/* RV slide */}
@@ -381,10 +379,7 @@ export function ArtifactFilterDisplay({
                 }
               />
               {/* RV filter */}
-              <SubstatToggle
-                selectedKeys={effFilter}
-                onChange={(n) => database.displayArtifact.set({ effFilter: n })}
-              />
+              <SubstatWeightToggle />
             </Stack>
           </Box>
         </Grid>

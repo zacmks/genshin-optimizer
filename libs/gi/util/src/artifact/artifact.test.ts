@@ -187,5 +187,110 @@ describe('Substat Rolls/efficiency', () => {
       expect(currentEfficiency).toBeCloseTo(3)
       expect(maxEfficiency).toBeCloseTo(8)
     })
+
+    test('should apply per-substat multiplier weights to current and max efficiency', () => {
+      const artifact: IArtifact = {
+        ...baseArtifact,
+        substats: [
+          { key: 'critRate_', value: 3.9 },
+          { key: 'atk_', value: 5.8 },
+          { key: 'enerRech_', value: 6.5 },
+          { key: 'def', value: 23 },
+        ],
+      }
+      const weights: Partial<Record<SubstatKey, number>> = {
+        critRate_: 1,
+        atk_: 0.5,
+        enerRech_: 0.25,
+        def: 0,
+      }
+      const { currentEfficiency, maxEfficiency } = getArtifactEfficiency(
+        artifact,
+        weights
+      )
+      // Current: 1*1 + 0.5*1 + 0.25*1 + 0*1 = 1.75
+      // Max: 1.75 + 5 remaining rolls into best weight (critRate_ = 1.0) = 6.75
+      expect(currentEfficiency).toBeCloseTo(1.75)
+      expect(maxEfficiency).toBeCloseTo(6.75)
+    })
+
+    test('should cap remaining upgrade rolls by the highest available weight on the artifact', () => {
+      const artifact: IArtifact = {
+        ...baseArtifact,
+        substats: [
+          { key: 'atk_', value: 5.8 },
+          { key: 'enerRech_', value: 6.5 },
+          { key: 'def', value: 23 },
+          { key: 'hp_', value: 5.8 },
+        ],
+      }
+      const weights: Partial<Record<SubstatKey, number>> = {
+        critRate_: 1,
+        critDMG_: 1,
+        atk_: 0.5,
+        enerRech_: 0.25,
+      }
+      const { currentEfficiency, maxEfficiency } = getArtifactEfficiency(
+        artifact,
+        weights
+      )
+      // Current: 0.5 + 0.25 = 0.75
+      // Max: 0.75 + 5 remaining rolls into best present stat (atk_ = 0.5) = 3.25
+      expect(currentEfficiency).toBeCloseTo(0.75)
+      expect(maxEfficiency).toBeCloseTo(3.25)
+    })
+
+    test('should unlock highest-weight unused substat for empty slots while respecting main stat', () => {
+      const artifact: IArtifact = {
+        ...baseArtifact,
+        mainStatKey: 'atk_',
+        slotKey: 'sands',
+        substats: [
+          { key: 'enerRech_', value: 6.5 },
+          { key: 'def', value: 23 },
+          { key: 'hp', value: 299 },
+          { key: '', value: 0 },
+        ],
+      }
+      const weights: Partial<Record<SubstatKey, number>> = {
+        atk_: 1, // mainStatKey, cannot unlock as substat
+        critRate_: 0.8,
+        enerRech_: 0.4,
+      }
+      const { currentEfficiency, maxEfficiency } = getArtifactEfficiency(
+        artifact,
+        weights
+      )
+      // Current: 0.4
+      // Unlock 4th slot into critRate_ (0.8) + 4 upgrades into critRate_ (4 * 0.8 = 3.2)
+      // Max: 0.4 + 0.8 + 3.2 = 4.4
+      expect(currentEfficiency).toBeCloseTo(0.4)
+      expect(maxEfficiency).toBeCloseTo(4.4)
+    })
+
+    test('should weight an unactivated 4th substat by its multiplier', () => {
+      const artifact: IArtifact = {
+        ...baseArtifact,
+        substats: [
+          { key: 'atk_', value: 5.8 },
+          { key: 'def', value: 23 },
+          { key: 'hp_', value: 5.8 },
+          { key: '', value: 0 },
+        ],
+        unactivatedSubstats: [{ key: 'critRate_', value: 3.9 }],
+      }
+      const weights: Partial<Record<SubstatKey, number>> = {
+        atk_: 0.5,
+        critRate_: 0.8,
+      }
+      const { currentEfficiency, maxEfficiency } = getArtifactEfficiency(
+        artifact,
+        weights
+      )
+      // Current: atk_ = 0.5
+      // Max: 0.5 + unactivated critRate_ (0.8) + 4 remaining upgrades into critRate_ (3.2) = 4.5
+      expect(currentEfficiency).toBeCloseTo(0.5)
+      expect(maxEfficiency).toBeCloseTo(4.5)
+    })
   })
 })

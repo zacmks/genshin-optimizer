@@ -20,7 +20,6 @@ import type {
   ArtifactRarity,
   CharacterKey,
   LocationKey,
-  SubstatKey,
 } from '@genshin-optimizer/gi/consts'
 import {
   allElementWithPhyKeys,
@@ -33,9 +32,11 @@ import {
   useDBMeta,
 } from '@genshin-optimizer/gi/db-ui'
 import { SlotIcon, StatIcon } from '@genshin-optimizer/gi/svgicons'
+import type { SubstatEffFilter } from '@genshin-optimizer/gi/util'
 import {
   artDisplayValue,
   getArtifactEfficiency,
+  getEffWeight,
   getMainStatDisplayStr,
   getSubstatValue,
   getSubstatValuesPercent,
@@ -87,7 +88,7 @@ type Data = {
   onLockToggle?: () => void
   setLocation?: (lk: LocationKey) => void
   mainStatAssumptionLevel?: number
-  effFilter?: Set<SubstatKey>
+  effFilter?: SubstatEffFilter
   extraButtons?: JSX.Element
   excluded?: boolean
   hideSubstatValues?: boolean
@@ -515,7 +516,7 @@ function SubstatDisplay({
   hideValue = false,
 }: {
   stat: ICachedSubstat
-  effFilter: Set<SubstatKey>
+  effFilter: SubstatEffFilter
   rarity: ArtifactRarity
   isActiveStat?: boolean
   hideValue?: boolean
@@ -530,7 +531,9 @@ function SubstatDisplay({
   const rollOffset = 7 - rollData.length
   const rollColor = `roll${clamp(numRolls, 1, 6)}`
   const efficiency = stat.efficiency ?? 0
-  const inFilter = stat.key && effFilter.has(stat.key)
+  const weight = stat.key ? getEffWeight(effFilter, stat.key) : 0
+  const barOpacity = weight > 0 ? 0.3 + 0.7 * weight : 0.3
+  const isPartialWeight = weight > 0 && weight < 1
   const effOpacity = clamp01(0.5 + (efficiency / 5) * 0.5) //divide by 6 because an substat can have max 6 rolls
   const unit = getUnitStr(stat.key)
   const progresses = useMemo(
@@ -540,7 +543,7 @@ function SubstatDisplay({
           display="flex"
           gap={0.25}
           height="1.3em"
-          sx={{ opacity: inFilter ? 1 : 0.3 }}
+          sx={{ opacity: barOpacity }}
         >
           {sortedSubstatRolls(stat.rolls, stat.initialValue !== undefined).map(
             (v, i) => (
@@ -557,7 +560,7 @@ function SubstatDisplay({
           )}
         </Box>
       ),
-    [inFilter, stat.rolls, stat.initialValue, maxRoll, rollData, rollOffset]
+    [barOpacity, stat.rolls, stat.initialValue, maxRoll, rollData, rollOffset]
   )
   const getSubstatColor = (
     numRolls: number,
@@ -571,7 +574,7 @@ function SubstatDisplay({
   }
   const statLabelSuffix = hideValue && stat.key.endsWith('_') ? '%' : ''
   return (
-    <Box display="flex" gap={1} alignContent="center">
+    <Box display="flex" gap={1} alignItems="center">
       <Typography
         sx={{ flexGrow: 1 }}
         color={
@@ -590,13 +593,40 @@ function SubstatDisplay({
           {!isActiveStat && tk(`ui:${'notActive'}`)}
         </Typography>
       </Typography>
+      {!hideValue && isPartialWeight && (
+        <BootstrapTooltip
+          title={`Weighted RV: ${(efficiency * weight * 100).toFixed()}% (${(efficiency * 100).toFixed()}% × ${weight})`}
+          placement="top"
+        >
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'info.light',
+              fontSize: '0.75em',
+              fontVariantNumeric: 'tabular-nums',
+              flexShrink: 0,
+            }}
+          >
+            ×{weight}
+          </Typography>
+        </BootstrapTooltip>
+      )}
       {!hideValue && progresses}
       {!hideValue && (
-        <Typography
-          sx={{ opacity: effOpacity, minWidth: 40, textAlign: 'right' }}
+        <BootstrapTooltip
+          title={
+            isPartialWeight
+              ? `Weighted RV: ${(efficiency * weight * 100).toFixed()}% (${(efficiency * 100).toFixed()}% × ${weight})`
+              : ''
+          }
+          placement="top"
         >
-          {(efficiency * 100).toFixed()}%
-        </Typography>
+          <Typography
+            sx={{ opacity: effOpacity, minWidth: 40, textAlign: 'right' }}
+          >
+            {(efficiency * 100).toFixed()}%
+          </Typography>
+        </BootstrapTooltip>
       )}
     </Box>
   )
